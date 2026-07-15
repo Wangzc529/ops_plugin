@@ -1,41 +1,52 @@
 # ops
 
-**OpenSpec 工作流的自然语言总入口。** 一句人话进,自动路由到正确的 `/opsx:` 命令。
+**OpenSpec 工作流的自然语言总入口。** 你只需描述想做什么——不需要记住 ops 的存在,也不需要知道 /opsx 那四个命令。ops 读取项目状态、自动判断该走哪步,把重活交给官方 /opsx: 命令。
 
-> One entrypoint for OpenSpec. Say what you want in plain language — ops reads the real state and dispatches to the right command.
+> One entrypoint for OpenSpec. Just say what you want — ops handles the rest.
 
 ---
 
-## 它解决什么问题
+## 它解决什么
 
-OpenSpec 官方为每个阶段提供了成熟的斜杠命令:
+OpenSpec 官方提供了四个成熟的斜杠命令:
 
 | 命令 | 作用 |
 |------|------|
-| `/opsx:propose` | 发起新改动,生成 proposal / design / tasks 直到可实现 |
-| `/opsx:apply` | 按 tasks 实现代码 |
+| `/opsx:propose` | 发起新改动,生成 proposal / design / tasks |
+| `/opsx:apply`   | 按 tasks 实现代码 |
 | `/opsx:archive` | 完成后归档 |
 | `/opsx:explore` | 思考、澄清、比较方案 |
 
-它们各自都很好用,但**缺一个统一入口**——你仍得自己判断现在该敲哪个。
+但它们有**三个缺口**:① 你得自己判断该敲哪个;② 你得记住 /opsx 存在;③ 你得主动敲斜杠命令。
 
-`ops` 就是那个入口:**读状态 → 判意图 → 分发**。它自己不编排、不生成 artifact、不写代码,所有实际工作交给官方命令(随 OpenSpec 版本维护)。
+ops 把这三个缺口全补了:
+
+1. **自动判断阶段** — 读 `openspec list/status --json` 真实状态,自动决策
+2. **主动感知** — 你说"加个导出功能",ops 判断是新功能,直接走 propose,全程不提 `/ops` 这个名字
+3. **单入口免记忆** — 愿意敲 `/ops` 也行,不敲也行,结果一样
+
+ops 自己不编排、不生成 artifact、不写代码。所有实际工作交给官方 /opsx: 命令,零自造状态。
 
 ## 路由逻辑
 
-ops 遵循 **状态优先、意图其次**:先问 OpenSpec 真实状态,状态能消歧的绝不靠猜。
+ops 遵循 **状态优先、意图其次**:先问 OpenSpec 真实状态,状态能消歧的绝不靠猜。触发方式有三条路径:
 
 ```mermaid
 flowchart TD
-    A["/ops 一句人话"] --> B["openspec list/status --json<br/>读真实状态"]
-    B --> C{判断}
-    C -->|无活跃 change + 描述功能| P["/opsx:propose"]
-    C -->|想讨论 / 信息不足以动手| E["/opsx:explore"]
-    C -->|有 change,规划就绪,要实现| AP["/opsx:apply"]
-    C -->|说“继续”,规划未齐| P
-    C -->|说“继续”,tasks 未完成| AP
-    C -->|功能完成,要归档| AR["/opsx:archive"]
-    P & E & AP & AR --> D["播报『判断你想 X,准备走 Y』<br/>留叫停窗口 → 交接"]
+    A1[“/ops 显式调用”] --> B[“openspec list/status --json<br/>读真实状态”]
+    A2[“裸敲 /ops 无参数”] --> B
+    A3[“描述功能需求<br/>(主动感知)”] --> C{判断复杂度}
+    C -->|明显新功能/改动| B
+    C -->|一行小改/纯提问| D[“直接处理,不提 ops”]
+    C -->|意图模糊| E[“追问一句具体意图”]
+    B --> F{状态 + 意图}
+    F -->|无活跃 change + 描述功能| P[“/opsx:propose”]
+    F -->|讨论 / 信息不足以动手| EX[“/opsx:explore”]
+    F -->|规划就绪,要实现| AP[“/opsx:apply”]
+    F -->|说”继续”,规划未齐| P
+    F -->|说”继续”,tasks 未完成| AP
+    F -->|功能完成,归档| AR[“/opsx:archive”]
+    P & EX & AP & AR --> G[“播报 → 交接”]
 ```
 
 ## 安装
@@ -48,45 +59,56 @@ flowchart TD
 ./install.sh --project
 ```
 
-安装脚本会校验前置依赖 `openspec` 是否存在——这是 ops 的核心依赖,缺了它 ops 无法工作。
+一步完成:自动检测并安装 openspec CLI(如果没装),复制 skill 文件。
 
 ## 前置依赖
 
-1. **openspec CLI**:`npm install -g openspec`
-2. **每个项目生成 opsx 命令**(一次即可):
-   ```bash
-   openspec init --tools claude
-   ```
-   这会创建 `.claude/commands/opsx/`,正是 ops 分发的目标。
+只此一步——每个项目生成 opsx 命令(一次即可):
+
+```bash
+openspec init --tools claude
+```
+
+这会创建 `.claude/commands/opsx/`,正是 ops 分发的目标。
 
 ## 用法
 
+**显式调用(知道 /ops 时):**
 ```
-/ops 给项目加一个导出 CSV 的功能        → 分发到 propose
-/ops Redis 还是 SQLite 我拿不准         → 分发到 explore
-/ops add-logout 规划好了,开始实现吧    → 分发到 apply
-/ops 继续                              → 读状态,落到 propose 或 apply
+/ops                              → 裸调,展示项目状态面板
+/ops 给项目加一个导出 CSV 的功能  → 分发到 propose
+/ops Redis 还是 SQLite 我拿不准   → 分发到 explore
+/ops 继续                         → 读状态,落到 propose 或 apply
 ```
+
+**主动感知(不知道 /ops 时):**
+```
+“加一个导出 CSV 的功能”            → ops 判断是新功能,直接走 propose,不等确认
+“这个变量名改一下”                 → ops 判断是一行小改,直接执行,不提流程
+“登录模块越来越乱了”               → ops 判断意图模糊,追问”是想重构还是排查bug?”
+```
+
+可见大多数时候你不需要知道 `/ops` 存在。
 
 ## 端到端示例
 
-一次真实旅程,三句人话走完 propose → apply → archive(全程 ops 自动路由,用户不碰任何 `/opsx:` 命令):
+一次真实旅程,三种方式混用(全程 ops 自动路由,用户不碰任何 `/opsx:` 命令):
 
 ```
-/ops 给项目加一个把用户列表导出成 CSV 的功能
-  → 无活跃 change,分发 /opsx:propose
+“给项目加一个把用户列表导出成 CSV 的功能”
+  → ops 主动感知,判断是新功能 → 无活跃 change,分发 /opsx:propose
   → 生成 proposal / design / specs / tasks 四件套,规划就绪
 
 /ops 继续
-  → 读状态:artifact 齐、tasks 0/12 → 判定为“开始实现”,分发 /opsx:apply
+  → 读状态:artifact 齐、tasks 0/12 → 判定为”开始实现”,分发 /opsx:apply
   → 实现 server.js + 前端按钮 + 测试,12/12 任务完成,测试全 PASS
 
-/ops export-users-csv 做完了,归档吧
-  → 分发 /opsx:archive
+“CSV 导出做完了,归档吧”
+  → ops 主动感知,判断功能已完成 → 分发 /opsx:archive
   → 同步 delta spec 到主 specs,change 移入 archive/,活跃列表清空
 ```
 
-同一句模糊的「继续」,ops 靠真实状态消歧落到了正确阶段——这就是「状态优先」的价值。
+同一句模糊的「继续」,ops 靠真实状态消歧落到了正确阶段。全程用户没有触碰任何一个 `/opsx:` 命令,甚至不需要知道它们存在。
 
 ## 已验证覆盖
 
