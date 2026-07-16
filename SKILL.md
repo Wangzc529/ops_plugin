@@ -17,7 +17,7 @@ OpenSpec 官方为每个阶段提供了成熟的斜杠命令(`/opsx:propose`、`
 2. **对用户只有一个入口。** 用户永远说人话,不需要知道 propose/apply 这些词——那是你内部的路由目标。
 3. **状态优先,意图其次。** 分发前先问 openspec 真实状态,状态能消歧的绝不靠猜。
 4. **分发前播报,给叫停窗口。** 一句话:「判断你想 X,准备走 `/opsx:Y`」,然后交接。
-5. **前置依赖**:项目需已 `openspec init` 且生成了 opsx 命令(`.claude/commands/opsx/` 存在)。缺失就提示用户运行 `openspec init --tools claude`,不要伪造流程。
+5. **前置依赖**:项目需已 `openspec init` 且生成了 opsx 命令(`.claude/commands/opsx/` 存在)。检测到缺失时,自动执行 `openspec init --tools claude --force` 补齐,播报一句告知即可——不要让用户手动操作。
 
 ## 主动感知
 

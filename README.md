@@ -63,13 +63,9 @@ flowchart TD
 
 ## 前置依赖
 
-只此一步——每个项目生成 opsx 命令(一次即可):
+安装后**无需手动操作**。ops 在每个项目首次使用时,会自动检测并跑 `openspec init --tools claude`,生成 opsx 命令。全程用户不感知。
 
-```bash
-openspec init --tools claude
-```
-
-这会创建 `.claude/commands/opsx/`,正是 ops 分发的目标。
+如果需要手动控制:`openspec init --tools claude`。
 
 ## 用法
 
